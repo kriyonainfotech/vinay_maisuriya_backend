@@ -6,6 +6,7 @@ const { asyncHandler } = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
 
 const DEFAULT_SUPERADMIN_EMAIL = 'vinaymaisuriya@superadmin.com';
+const DEFAULT_SUPERADMIN_PASSWORD = 'VMsuperadmin@123';
 const LEGACY_SUPERADMIN_EMAIL = 'vinaymaisuriya@sa.com';
 const PREVIOUS_SUPERADMIN_EMAIL = 'vinaymaisuriya@sa.co';
 
@@ -25,7 +26,10 @@ async function ensureSuperAdmin() {
     );
   }
 
-  const password = process.env.SUPERADMIN_PASSWORD;
+  const defaultPassword = email === DEFAULT_SUPERADMIN_EMAIL ? DEFAULT_SUPERADMIN_PASSWORD : undefined;
+  const password = process.env.SUPERADMIN_PASSWORD?.trim()
+    ? process.env.SUPERADMIN_PASSWORD
+    : defaultPassword;
   if (!password?.trim()) {
     if (!admin) {
       console.warn('Set SUPERADMIN_PASSWORD to provision the SuperAdmin account.');
