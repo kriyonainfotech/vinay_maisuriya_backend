@@ -10,25 +10,40 @@ const LEGACY_SUPERADMIN_EMAIL = 'vinaymaisuriya@sa.com';
 const PREVIOUS_SUPERADMIN_EMAIL = 'vinaymaisuriya@sa.co';
 
 /**
- * Ensure the default SuperAdmin user exists in MongoDB.
+ * Provision the configured SuperAdmin and apply its password when supplied.
  */
 async function ensureSuperAdmin() {
   const email = (process.env.SUPERADMIN_EMAIL?.trim() || DEFAULT_SUPERADMIN_EMAIL).toLowerCase();
 
-  const existing = await AdminUser.findOne({ email });
-  if (existing) return;
+  let admin = await AdminUser.findOne({ email });
 
-  if (email === LEGACY_SUPERADMIN_EMAIL) {
-    const migration = await AdminUser.updateOne(
+  if (!admin && email === LEGACY_SUPERADMIN_EMAIL) {
+    admin = await AdminUser.findOneAndUpdate(
       { email: PREVIOUS_SUPERADMIN_EMAIL, role: 'superadmin' },
-      { $set: { email } }
+      { $set: { email } },
+      { new: true }
     );
-    if (migration.matchedCount > 0) return;
   }
 
   const password = process.env.SUPERADMIN_PASSWORD;
   if (!password?.trim()) {
-    console.warn('Set SUPERADMIN_PASSWORD to provision the SuperAdmin account.');
+    if (!admin) {
+      console.warn('Set SUPERADMIN_PASSWORD to provision the SuperAdmin account.');
+    }
+    return;
+  }
+
+  if (admin) {
+    if (admin.role !== 'superadmin' || await admin.comparePassword(password)) return;
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const result = await AdminUser.updateOne(
+      { _id: admin._id, role: 'superadmin', passwordHash: admin.passwordHash },
+      { $set: { passwordHash } }
+    );
+    if (result.modifiedCount > 0) {
+      console.log(`SuperAdmin password updated: ${email}`);
+    }
     return;
   }
 
