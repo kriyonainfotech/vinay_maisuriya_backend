@@ -5,25 +5,31 @@ const { getJwtSecret } = require('../middleware/authMiddleware');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
 
-const DEFAULT_SUPERADMIN_EMAIL = 'vinaymaisuriya@sa.com';
+const DEFAULT_SUPERADMIN_EMAIL = 'vinaymaisuriya@superadmin.com';
+const LEGACY_SUPERADMIN_EMAIL = 'vinaymaisuriya@sa.com';
 const PREVIOUS_SUPERADMIN_EMAIL = 'vinaymaisuriya@sa.co';
 
 /**
  * Ensure the default SuperAdmin user exists in MongoDB.
  */
 async function ensureSuperAdmin() {
-  const email = (process.env.SUPERADMIN_EMAIL || DEFAULT_SUPERADMIN_EMAIL).toLowerCase().trim();
-  const password = process.env.SUPERADMIN_PASSWORD || 'VMsa@123';
+  const email = (process.env.SUPERADMIN_EMAIL?.trim() || DEFAULT_SUPERADMIN_EMAIL).toLowerCase();
 
   const existing = await AdminUser.findOne({ email });
   if (existing) return;
 
-  if (email === DEFAULT_SUPERADMIN_EMAIL) {
+  if (email === LEGACY_SUPERADMIN_EMAIL) {
     const migration = await AdminUser.updateOne(
       { email: PREVIOUS_SUPERADMIN_EMAIL, role: 'superadmin' },
       { $set: { email } }
     );
     if (migration.matchedCount > 0) return;
+  }
+
+  const password = process.env.SUPERADMIN_PASSWORD;
+  if (!password?.trim()) {
+    console.warn('Set SUPERADMIN_PASSWORD to provision the SuperAdmin account.');
+    return;
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
