@@ -1,10 +1,12 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const apiRoutes = require('./routes');
 const { notFound } = require('./middleware/notFound');
 const { errorHandler } = require('./middleware/errorHandler');
 const { UPLOAD_DIR } = require('./middleware/uploadMiddleware');
 const { initializeBackend } = require('./initializeBackend');
+const { getUploadedMedia } = require('./controllers/siteContentController');
 
 /**
  * Create and configure the Express application instance.
@@ -43,6 +45,8 @@ function createApp() {
   app.use(express.json({ limit: '5mb' }));
   app.use(express.urlencoded({ extended: true }));
   app.use('/uploads', express.static(UPLOAD_DIR));
+  app.use('/uploads', express.static(path.join(__dirname, '..', 'public', 'uploads')));
+  app.get('/uploads/:filename', getUploadedMedia);
 
   app.get('/', (_req, res) => {
     res.status(200).json({

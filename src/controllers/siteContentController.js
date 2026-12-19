@@ -1,4 +1,6 @@
 const { SiteContent } = require('../models/SiteContent');
+const { connection } = require('mongoose');
+const { mediaFilename } = require('../middleware/uploadMiddleware');
 const { DEFAULT_SITE_CONTENT, hydrateProfileDetails } = require('../utils/defaultSiteContent');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/apiResponse');
@@ -106,11 +108,48 @@ const uploadSiteMedia = asyncHandler(async (req, res) => {
     throw error;
   }
 
-  const url = `/uploads/${req.file.filename}`;
-  return sendSuccess(res, 201, 'Image uploaded successfully', {
-    url,
-    filename: req.file.filename,
+  const filename = req.file.filename || mediaFilename(req.file);
+  if (req.file.buffer) {
+    await connection.db.collection('site_media').insertOne({
+      _id: filename,
+      type: req.file.mimetype,
+      data: req.file.buffer,
+    });
+  }
+
+  return sendSuccess(res, 201, 'Media uploaded successfully', {
+    url: `/uploads/${filename}`,
+    filename,
   });
+});
+
+const getUploadedMedia = asyncHandler(async (req, res, next) => {
+  const file = await connection.db.collection('site_media').findOne(
+    { _id: req.params.filename },
+    { promoteBuffers: true }
+  );
+  if (!file) return next();
+
+  res.set({
+    'Content-Type': file.type,
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': 'sandbox',
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Accept-Ranges': 'bytes',
+  });
+
+  const range = req.range(file.data.length);
+  if (range === -1) {
+    res.set('Content-Range', `bytes */${file.data.length}`);
+    return res.status(416).end();
+  }
+  if (range?.type === 'bytes' && range.length === 1) {
+    const { start, end } = range[0];
+    res.set('Content-Range', `bytes ${start}-${end}/${file.data.length}`);
+    return res.status(206).send(file.data.subarray(start, end + 1));
+  }
+
+  return res.send(file.data);
 });
 
 module.exports = {
@@ -119,4 +158,5 @@ module.exports = {
   updateSiteContent,
   resetSiteContent,
   uploadSiteMedia,
+  getUploadedMedia,
 };
