@@ -10,8 +10,15 @@ const { assertGroupSchedulesRetained } = require('../utils/courseSessions');
 async function ensureSiteContent() {
   const existing = await SiteContent.findOne({ slug: 'main' });
   if (!existing) {
-    await SiteContent.create(DEFAULT_SITE_CONTENT);
-    console.log('Default dynamic site content seeded.');
+    const now = new Date();
+    const result = await SiteContent.updateOne(
+      { slug: 'main' },
+      { $setOnInsert: { ...DEFAULT_SITE_CONTENT, createdAt: now, updatedAt: now } },
+      { upsert: true, timestamps: false }
+    );
+    if (result.upsertedCount > 0) {
+      console.log('Default dynamic site content seeded.');
+    }
     return;
   }
 

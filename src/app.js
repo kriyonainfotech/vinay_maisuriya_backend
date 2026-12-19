@@ -4,6 +4,7 @@ const apiRoutes = require('./routes');
 const { notFound } = require('./middleware/notFound');
 const { errorHandler } = require('./middleware/errorHandler');
 const { UPLOAD_DIR } = require('./middleware/uploadMiddleware');
+const { initializeBackend } = require('./initializeBackend');
 
 /**
  * Create and configure the Express application instance.
@@ -29,6 +30,16 @@ function createApp() {
     })
   );
 
+  app.use((_req, res, next) => {
+    initializeBackend().then(
+      () => next(),
+      (error) => {
+        console.error('Failed to initialize backend:', error.message);
+        res.status(503).json({ success: false, message: 'Backend initialization failed' });
+      }
+    );
+  });
+
   app.use(express.json({ limit: '5mb' }));
   app.use(express.urlencoded({ extended: true }));
   app.use('/uploads', express.static(UPLOAD_DIR));
@@ -48,4 +59,4 @@ function createApp() {
   return app;
 }
 
-module.exports = { createApp };
+module.exports = createApp();
